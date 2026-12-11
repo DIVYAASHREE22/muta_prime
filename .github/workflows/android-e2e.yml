@@ -1,0 +1,124 @@
+name: Android Appium E2E Automation & Pages Reporting
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  android-appium-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Stage 1 - Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Stage 2 - Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Stage 3 - Setup Android SDK & Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Stage 4 - Install Appium & Mobile Automation Dependencies
+        run: |
+          npm install -g appium
+          appium driver install uiautomator2
+          cd appium-automation
+          npm ci || npm install
+
+      - name: Stage 5 - Verify / Prepare Android APK
+        run: |
+          if [ -f "app-release.apk" ]; then
+            echo "APK_PATH=${{ github.workspace }}/app-release.apk" >> $GITHUB_ENV
+          elif [ -f "muta-primer-mobile/android/app/build/outputs/apk/release/app-release.apk" ]; then
+            echo "APK_PATH=${{ github.workspace }}/muta-primer-mobile/android/app/build/outputs/apk/release/app-release.apk" >> $GITHUB_ENV
+          else
+            echo "APK not found; building debug APK via Gradle..."
+            cd muta-primer-mobile/android && ./gradlew assembleDebug
+            echo "APK_PATH=${{ github.workspace }}/muta-primer-mobile/android/app/build/outputs/apk/debug/app-debug.apk" >> $GITHUB_ENV
+          fi
+
+      - name: Stage 6-13 - Boot Android Emulator, Install APK, Start Appium & Run 510+ E2E Tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb wait-for-device
+            adb install -r "${APK_PATH}"
+            nohup appium --port 4723 --log appium-automation/Test\ Results/Logs/appium-server.log > /dev/null 2>&1 &
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4723/status > /dev/null; then
+                echo "Appium Server Healthy"
+                break
+              fi
+              sleep 2
+            done
+            cd appium-automation
+            npm test
+
+      - name: Stage 18 - Upload All Mobile Test Artifacts (30 Days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-appium-e2e-reports-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            appium-automation/Test Results/Excel/
+            appium-automation/Test Results/HTML/
+            appium-automation/Test Results/JSON/
+            appium-automation/Test Results/Screenshots/
+            appium-automation/Test Results/Logs/
+            appium-automation/Test Results/Summary/
+
+      - name: Stage 19-20 - Publish Latest & Historical Reports to GitHub Pages
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin gh-pages || true
+          mkdir -p pages-publish/reports/latest pages-publish/reports/history/build-${{ github.run_number }}
+          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
+            git worktree add pages-publish origin/gh-pages || true
+          fi
+          cp -r "appium-automation/Test Results/HTML/"* pages-publish/reports/latest/ || true
+          cp -r "appium-automation/Test Results/Summary/"* pages-publish/reports/latest/ || true
+          cp -r "appium-automation/Test Results/Screenshots" pages-publish/reports/latest/ || true
+          cp -r "appium-automation/Test Results/Logs" pages-publish/reports/latest/ || true
+          cp -r pages-publish/reports/latest/* pages-publish/reports/history/build-${{ github.run_number }}/ || true
+
+      - name: Deploy Reports to GitHub Pages
+        if: always() && github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./pages-publish
+          keep_files: true
+
+      - name: Stage 21 - Publish GitHub Actions Summary
+        if: always()
+        run: |
+          if [ -f "appium-automation/Test Results/Summary/summary.md" ]; then
+            cat "appium-automation/Test Results/Summary/summary.md" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Live Report URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html" >> $GITHUB_STEP_SUMMARY
+

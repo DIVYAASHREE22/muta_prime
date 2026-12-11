@@ -1,0 +1,16 @@
+{
+  "name": "muta-primer-appium-e2e",
+  "version": "1.0.0",
+  "description": "Enterprise Appium Mobile E2E Automation Framework for Muta-Primer Android App",
+  "main": "runners/testRunner.js",
+  "scripts": {
+    "test": "node runners/testRunner.js",
+    "test:parallel": "node runners/testRunner.js --parallel=2",
+    "report:generate": "node runners/testRunner.js --verify-catalog"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "webdriverio": "^9.4.0"
+  }
+}
+

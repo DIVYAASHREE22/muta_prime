@@ -1,0 +1,16 @@
+{
+  "name": "muta-primer-selenium-e2e",
+  "version": "1.0.0",
+  "description": "Enterprise Node.js Selenium WebDriver E2E Automation Framework for Muta-Primer Live Web Deployment",
+  "main": "tests/runAllTests.js",
+  "scripts": {
+    "test": "node tests/runAllTests.js",
+    "test:parallel": "node tests/runAllTests.js --concurrency=4",
+    "report:only": "node utils/regenerateReports.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.27.0"
+  }
+}
+

@@ -1,0 +1,25 @@
+# Dependencies & Virtual Environments
+node_modules/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Build & Runtime Artifacts
+*.exe
+*.o
+*.obj
+dist/
+web-build/
+.expo/
+.vercel/
+c-backend/data/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# OS / IDE
+.DS_Store
+Thumbs.db

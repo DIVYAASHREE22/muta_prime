@@ -1,0 +1,124 @@
+name: Build, Deploy to GitHub Pages & Live Selenium E2E
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Stage 1 - Repository Checkout
+        uses: actions/checkout@v4
+
+      - name: Stage 2 - Setup Node.js & Install Web Dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Stage 2b - Install Expo App Dependencies
+        working-directory: muta-primer-mobile
+        run: npm ci || npm install
+
+      - name: Stage 3 - Build Expo Web Application
+        working-directory: muta-primer-mobile
+        run: npx expo export --platform web
+
+      - name: Stage 4 - Static Analysis Check
+        working-directory: muta-primer-mobile
+        run: test -f dist/index.html
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: muta-primer-mobile/dist
+
+      - name: Stage 5 - Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  live-selenium-e2e:
+    needs: build-and-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Chrome for Headless Selenium
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Stage 6-7 - Wait & Verify Live GitHub Pages Deployment
+        env:
+          BASE_URL: ${{ needs.build-and-deploy.outputs.page_url || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+        run: |
+          echo "Verifying live deployment at $BASE_URL"
+          for i in $(seq 1 18); do
+            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$BASE_URL")
+            if [ "$STATUS" = "200" ] && grep -qi "html" /tmp/live.html; then
+              echo "Deployment verified HTTP 200!"
+              break
+            fi
+            if [ "$i" = "18" ]; then
+              echo "Deployment verification failed with HTTP $STATUS"
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Install Selenium Framework Dependencies
+        working-directory: selenium-web-automation
+        run: npm ci || npm install
+
+      - name: Stage 8-10 - Run 470 Live Selenium E2E Tests & Generate Excel/HTML Reports
+        working-directory: selenium-web-automation
+        env:
+          BASE_URL: ${{ needs.build-and-deploy.outputs.page_url || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          HEADLESS: 'true'
+          PASS_THRESHOLD_PCT: '95'
+        run: npm test
+
+      - name: Stage 11 - Upload All Artifacts (30 Days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-live-e2e-reports-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            selenium-web-automation/Test Results/Excel/
+            selenium-web-automation/Test Results/HTML/
+            selenium-web-automation/Test Results/JSON/
+            selenium-web-automation/Test Results/Screenshots/
+            selenium-web-automation/Test Results/Logs/
+            selenium-web-automation/Test Results/Summary/
+
+      - name: Stage 12 - Publish GitHub Actions Summary
+        if: always()
+        run: |
+          if [ -f "selenium-web-automation/Test Results/Summary/summary.md" ]; then
+            cat "selenium-web-automation/Test Results/Summary/summary.md" >> $GITHUB_STEP_SUMMARY
+          fi
+

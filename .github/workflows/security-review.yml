@@ -1,0 +1,79 @@
+name: Backend Security Review, SAST, Dependency & Performance Audit
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  security-and-performance-audit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Detect Backend Stacks
+        run: |
+          echo "Detected C11 backend: c-backend/"
+          echo "Detected Python/Flask backend: Github/muta_prime_app.py"
+
+      - name: Build & Unit Test C Backend
+        run: |
+          cd c-backend
+          make
+          MUTA_QUIET=1 ./muta_backend 5000 &
+          sleep 2
+          curl -sf http://127.0.0.1:5000/
+
+      - name: Run Python Backend E2E & Auth Validation Suites
+        run: |
+          cd Github
+          python3 test_auth_suite.py
+          python3 test_thermodynamics_suite.py
+
+      - name: Run Semgrep SAST
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: p/default
+
+      - name: Run Trivy Filesystem & Vulnerability Scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Run Gitleaks Secret Scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate Audit Excel Workbooks
+        run: |
+          cd selenium-web-automation && (npm ci || npm install)
+          cd ..
+          node "Vulnerability Test Results/generate_audit_workbooks.js"
+
+      - name: Upload Security & Audit Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-reports-${{ github.run_number }}
+          retention-days: 30
+          path: "Vulnerability Test Results/"
+
+      - name: Publish Security Audit Summary
+        if: always()
+        run: |
+          cat "Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
+

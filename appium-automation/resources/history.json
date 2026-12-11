@@ -1,0 +1,22 @@
+[
+  {
+    "buildNumber": "local-1",
+    "timestamp": "2026-12-11T07:27:15.512Z",
+    "total": 510,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 510,
+    "passRate": "0.00",
+    "durationSec": "0.00"
+  },
+  {
+    "buildNumber": "local-1",
+    "timestamp": "2026-12-11T07:29:13.637Z",
+    "total": 510,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 510,
+    "passRate": "0.00",
+    "durationSec": "0.00"
+  }
+]

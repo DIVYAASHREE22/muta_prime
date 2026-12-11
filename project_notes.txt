@@ -1,0 +1,44 @@
+PROJECT TITLE
+Muta-Primer: Mutation-Aware PCR Primer Design Platform
+
+PROJECT OVERVIEW
+Muta-Primer is a bioinformatics web platform helping researchers design mutation-aware PCR primers and analyze thermodynamic primer properties.
+
+============================================================
+SAVED LINKS & LIVE CREDENTIALS (Updated: 08-Nov-2026)
+============================================================
+
+1. LIVE PRODUCTION WEBSITE
+- URL: https://muta-primer-mobile.vercel.app
+- Latest Snapshot: https://muta-primer-fbfyji94j-muta-prime.vercel.app
+- Vercel Dashboard: https://vercel.com/muta-prime/muta-primer-web
+
+2. SUPABASE CLOUD DATABASE
+- Project Name: MutaPrimer / DIVYAASHREE22's Project
+- Table Editor: https://supabase.com/dashboard/project/gayldntzaikcvdzsqcqe/editor
+- SQL Editor: https://supabase.com/dashboard/project/gayldntzaikcvdzsqcqe/sql
+- Project URL: https://gayldntzaikcvdzsqcqe.supabase.co
+- Publishable Key: sb_publishable_HnIeR3vqeEwfbGcpmm9EIA_032aNZ5_
+- Live Tables:
+  * public.app_users (Stores registered user accounts, names, emails, roles, login counts)
+  * public.login_history (Stores session timestamps and client user agents)
+
+3. GOOGLE CLOUD OAUTH CREDENTIALS
+- Console Credentials: https://console.cloud.google.com/apis/credentials
+- Client ID: 1046570430011-k6d1agdh6mdtml3khfnptqn39akjb18s.apps.googleusercontent.com
+- Authorized Redirect URIs:
+  * https://muta-primer-mobile.vercel.app
+  * http://localhost:8081
+
+4. GITHUB REPOSITORY & DESIGN
+- GitHub: https://github.com/DIVYAASHREE22/muta_prime
+- Figma: https://www.figma.com/design/5vMKjYLApwowSuLIApDHmq/Muta-Primer-%E2%80%94-Mutation-Aware-PCR-Primer-App-Design
+
+============================================================
+RECENT IMPLEMENTATION PROGRESS
+============================================================
+1. Google Sign-In upgraded to standard OAuth 2.0 flow (gsi/transform white screen issue resolved).
+2. Authorized redirect URI saved in Google Cloud Console.
+3. Supabase database connected; user logins automatically populate app_users and login_history.
+4. "Explore as Guest Researcher (Demo)" button removed from authentication screen.
+5. "Run Analysis" scientific engine implemented client-side for cloud deployment (calculates GC%, Tm, self-comp, 3' comp, robustness score, and generates AI diagnostic reasoning).

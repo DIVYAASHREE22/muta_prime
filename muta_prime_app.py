@@ -5,18 +5,21 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
 import pymysql
 import os
+import math
 pymysql.install_as_MySQLdb()
 
 app = Flask(__name__)
 CORS(app)
 
-# ✅ Reads from Railway environment variable
-db_url = os.environ.get('DATABASE_URL', '')
+# ✅ Reads from Railway environment variable, defaults to local SQLite for development
+db_url = os.environ.get('DATABASE_URL') or 'sqlite:///muta_primer.db'
 app.config['SQLALCHEMY_DATABASE_URI'] = db_url
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = 'mutaprime_secret_key'
+app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID') or '1046570430011-k6d1agdh6mdtml3khfnptqn39akjb18s.apps.googleusercontent.com'
 
 db = SQLAlchemy(app)
+
 
 
 # ─────────────────────────────────────────
@@ -114,29 +117,143 @@ class DimerResult(db.Model):
 
 
 # ─────────────────────────────────────────
+# ROOT & STATUS
+# ─────────────────────────────────────────
+
+@app.route('/', methods=['GET'])
+def index():
+    if 'text/html' in request.headers.get('Accept', ''):
+        return '''
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <title>Muta-Primer Backend API</title>
+            <style>
+                body {
+                    background-color: #0B111E;
+                    color: #FFFFFF;
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100vh;
+                    margin: 0;
+                }
+                .card {
+                    background-color: #131B2E;
+                    border: 1px solid #1F2D47;
+                    border-radius: 14px;
+                    padding: 36px 44px;
+                    text-align: center;
+                    max-width: 520px;
+                    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+                }
+                h1 {
+                    color: #00E5B0;
+                    margin-top: 0;
+                    font-size: 24px;
+                    letter-spacing: 1px;
+                }
+                p {
+                    color: #94A3B8;
+                    font-size: 14px;
+                    line-height: 1.6;
+                    margin-bottom: 24px;
+                }
+                .btn {
+                    display: inline-block;
+                    background-color: #00E5B0;
+                    color: #080D17;
+                    font-weight: 700;
+                    font-size: 14px;
+                    text-decoration: none;
+                    padding: 12px 24px;
+                    border-radius: 8px;
+                    transition: transform 0.2s, background-color 0.2s;
+                }
+                .btn:hover {
+                    background-color: #00C49F;
+                    transform: translateY(-2px);
+                }
+                .badge {
+                    display: inline-block;
+                    background: rgba(0, 229, 176, 0.15);
+                    color: #00E5B0;
+                    border: 1px solid rgba(0, 229, 176, 0.3);
+                    border-radius: 20px;
+                    font-size: 11px;
+                    padding: 4px 12px;
+                    margin-bottom: 16px;
+                    font-weight: 600;
+                }
+            </style>
+        </head>
+        <body>
+            <div class="card">
+                <div class="badge">API Service Online • Port 5000</div>
+                <h1>MUTA-PRIMER API</h1>
+                <p>This is the Python/Flask backend service handling primer thermodynamics, PCR robustness scoring, and database storage.</p>
+                <p>To view the full interactive user interface and design primers, open the web app:</p>
+                <a href="http://localhost:8081" class="btn">Launch Muta-Primer Web App &rarr;</a>
+            </div>
+        </body>
+        </html>
+        '''
+    return jsonify({
+        'service': 'Muta-Primer Backend API',
+        'status': 'healthy',
+        'version': '2.4.0',
+        'web_interface': 'http://localhost:8081'
+    })
+
+# ─────────────────────────────────────────
 # AUTH
 # ─────────────────────────────────────────
 
 @app.route('/signup', methods=['POST'])
 def signup():
     try:
-        data     = request.get_json()
+        data = request.get_json(silent=True) or request.form
         required = ['name', 'email', 'password', 'confirm_password']
         if not data or not all(k in data for k in required):
-            return jsonify({'error': 'Missing required fields'}), 400
-        if data['password'] != data['confirm_password']:
+            return jsonify({'error': 'Missing required fields (name, email, password, confirm_password)'}), 400
+        
+        name = str(data['name']).strip()
+        email = str(data['email']).strip().lower()
+        password = str(data['password'])
+        confirm = str(data['confirm_password'])
+
+        if not name:
+            return jsonify({'error': 'Full name is required'}), 400
+        if not email or '@' not in email:
+            return jsonify({'error': 'A valid email address is required'}), 400
+        if len(password) < 6:
+            return jsonify({'error': 'Password must be at least 6 characters long'}), 400
+        if password != confirm:
             return jsonify({'error': 'Passwords do not match'}), 400
-        if User.query.filter_by(email=data['email']).first():
-            return jsonify({'error': 'Email already registered'}), 409
+        if User.query.filter_by(email=email).first():
+            return jsonify({'error': 'An account with this email already exists'}), 409
+        
         user = User(
-            name=data['name'], email=data['email'],
-            password=generate_password_hash(data['password']),
-            organization=data.get('organization', ''),
-            role=data.get('role', 'Research Scientist')
+            name=name,
+            email=email,
+            password=generate_password_hash(password),
+            organization=str(data.get('organization', '')).strip(),
+            role=str(data.get('role', 'Research Scientist')).strip()
         )
         db.session.add(user)
         db.session.commit()
-        return jsonify({'message': 'Account created successfully'}), 201
+        return jsonify({
+            'message': 'Account created successfully',
+            'user': {
+                'id': user.id,
+                'name': user.name,
+                'email': user.email,
+                'organization': user.organization,
+                'role': user.role
+            }
+        }), 201
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': f'Server error: {str(e)}'}), 500
@@ -145,19 +262,37 @@ def signup():
 @app.route('/login', methods=['POST'])
 def login():
     try:
-        data = request.get_json()
-        if not data or 'email' not in data or 'password' not in data:
-            return jsonify({'error': 'Email and password required'}), 400
-        user = User.query.filter_by(email=data['email']).first()
-        if not user or not check_password_hash(user.password, data['password']):
-            return jsonify({'error': 'Invalid credentials'}), 401
+        data = request.get_json(silent=True) or request.form
+        if not data:
+            return jsonify({'error': 'Email or username and password required'}), 400
+        
+        identifier = str(data.get('email') or data.get('username') or '').strip()
+        password = str(data.get('password') or '')
+
+        if not identifier or not password:
+            return jsonify({'error': 'Please enter both your email/username and password'}), 400
+        
+        # Support login by email OR username/name
+        user = User.query.filter(
+            (User.email == identifier.lower()) | (User.name == identifier)
+        ).first()
+
+        if not user or not check_password_hash(user.password, password):
+            return jsonify({'error': 'Invalid credentials. Please verify your email/username and password.'}), 401
+        
         session = ActiveSession(email=user.email)
         db.session.add(session)
         db.session.commit()
-        return jsonify({'message': 'Login successful', 'user': {
-            'id': user.id, 'name': user.name, 'email': user.email,
-            'organization': user.organization, 'role': user.role
-        }}), 200
+        return jsonify({
+            'message': 'Login successful',
+            'user': {
+                'id': user.id,
+                'name': user.name,
+                'email': user.email,
+                'organization': user.organization,
+                'role': user.role
+            }
+        }), 200
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': f'Server error: {str(e)}'}), 500
@@ -193,6 +328,82 @@ def logout():
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/auth/google', methods=['POST'])
+def google_auth():
+    """
+    Production-ready Google OAuth exchange / token verification.
+    Accepts id_token or authorization credential from Google Identity Services.
+    Requires GOOGLE_CLIENT_ID in server environment.
+    """
+    try:
+        data = request.get_json(silent=True) or {}
+        id_token_credential = data.get('id_token') or data.get('credential')
+        client_id = os.environ.get('GOOGLE_CLIENT_ID') or app.config.get('GOOGLE_CLIENT_ID')
+
+        if not id_token_credential:
+            return jsonify({
+                'error': 'Missing Google id_token or credential',
+                'configured': bool(client_id)
+            }), 400
+
+        if not client_id:
+            return jsonify({
+                'error': 'Google Sign-In is not configured on the server. Please set GOOGLE_CLIENT_ID.',
+                'configured': False
+            }), 501
+
+        # Real verification using google.oauth2 if installed, or direct Google tokeninfo endpoint
+        import urllib.request
+        import json
+        verify_url = f"https://oauth2.googleapis.com/tokeninfo?id_token={id_token_credential}"
+        req = urllib.request.Request(verify_url)
+        with urllib.request.urlopen(req, timeout=5) as response:
+            payload = json.loads(response.read().decode())
+
+        # Verify audience matches configured Google Client ID
+        if payload.get('aud') != client_id:
+            return jsonify({'error': 'Token audience mismatch. Untrusted client.'}), 401
+
+        email = payload.get('email', '').strip().lower()
+        name = payload.get('name') or email.split('@')[0]
+
+        if not email:
+            return jsonify({'error': 'Could not extract verified email from Google token'}), 400
+
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            # Auto-provision new user securely with strong random unusable password hash
+            import secrets
+            random_pw = secrets.token_urlsafe(32)
+            user = User(
+                name=name,
+                email=email,
+                password=generate_password_hash(random_pw),
+                organization='',
+                role='Research Scientist'
+            )
+            db.session.add(user)
+            db.session.commit()
+
+        session = ActiveSession(email=user.email)
+        db.session.add(session)
+        db.session.commit()
+
+        return jsonify({
+            'message': 'Google authentication successful',
+            'user': {
+                'id': user.id,
+                'name': user.name,
+                'email': user.email,
+                'organization': user.organization,
+                'role': user.role
+            }
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Google authentication failed: {str(e)}'}), 500
 
 
 # ─────────────────────────────────────────
@@ -265,6 +476,13 @@ def create_job():
         sequence = data['sequence'].strip().upper()
         if len(sequence) < 20:
             return jsonify({'error': 'Sequence too short (min 20 bp)'}), 400
+
+        valid_bases = {'A', 'T', 'G', 'C'}
+        invalid_chars = sorted(list(set(sequence) - valid_bases))
+        if invalid_chars:
+            return jsonify({
+                'error': f"Invalid sequence: contains non-canonical nucleotide characters ({', '.join(invalid_chars)}). Allowed bases are A, T, G, C."
+            }), 400
         job = AnalysisJob(
             user_id         = data['user_id'],
             name            = data.get('name', f'Analysis {datetime.utcnow().strftime("%d%b%H%M")}'),
@@ -367,7 +585,10 @@ def get_top5_primers(job_id):
         return jsonify([{
             'id': p.id, 'sequence': p.sequence,
             'gc_percent': p.gc_percent, 'tm': p.tm,
-            'robustness_score': p.robustness_score
+            'robustness_score': p.robustness_score,
+            'strand': p.strand,
+            'length': p.length,
+            'position': p.position
         } for p in primers]), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -405,36 +626,104 @@ def get_primer_summary(job_id):
 
 @app.route('/robustness/<int:job_id>', methods=['GET'])
 def get_robustness(job_id):
+    """
+    Returns robustness metrics calculated from unique primer candidates for the specified job.
+    - Total Primers: Count of unique primer sequences generated.
+    - Robust Primers: Count of unique primer sequences meeting the robustness threshold (default >= 90).
+      Note: This is an application-defined criterion based on empirical PCR penalty scoring,
+      not a validated biological standard.
+    """
     try:
-        primers = Primer.query.filter_by(job_id=job_id).all()
-        if not primers:
-            return jsonify({'error': 'No primers found'}), 404
-        scores = [p.robustness_score for p in primers]
-        high   = [s for s in scores if s >= 90]
-        medium = [s for s in scores if 70 <= s < 90]
+        threshold = int(request.args.get('threshold', 90))
+        all_primers = Primer.query.filter_by(job_id=job_id).all()
+
+        # Handle zero candidates safely
+        if not all_primers:
+            return jsonify({
+                'total': 0,
+                'robust_count': 0,
+                'avg_score': 0.0,
+                'high_risk_count': 0,
+                'threshold': threshold,
+                'is_application_defined_criterion': True,
+                'criteria_description': f'Application-defined threshold: score >= {threshold}/100 based on GC, Tm, self-complementarity, and homopolymer penalties',
+                'distribution': {
+                    'high':   {'count': 0, 'percent': 0.0},
+                    'medium': {'count': 0, 'percent': 0.0},
+                    'low':    {'count': 0, 'percent': 0.0},
+                },
+                'histogram': [
+                    {'range': '0-49',   'label': '<50',   'min': 0,  'max': 49,  'count': 0, 'percent': 0.0, 'is_robust': False},
+                    {'range': '50-59',  'label': '50-59', 'min': 50, 'max': 59,  'count': 0, 'percent': 0.0, 'is_robust': False},
+                    {'range': '60-69',  'label': '60-69', 'min': 60, 'max': 69,  'count': 0, 'percent': 0.0, 'is_robust': False},
+                    {'range': '70-79',  'label': '70-79', 'min': 70, 'max': 79,  'count': 0, 'percent': 0.0, 'is_robust': False},
+                    {'range': '80-89',  'label': '80-89', 'min': 80, 'max': 89,  'count': 0, 'percent': 0.0, 'is_robust': False},
+                    {'range': '90-100', 'label': '90-100','min': 90, 'max': 100, 'count': 0, 'percent': 0.0, 'is_robust': True},
+                ],
+                'all_scores': [],
+                'message': 'No primer candidates generated for this analysis job.'
+            }), 200
+
+        # Requirement 1 & 5: Deduplicate by unique primer sequence to guarantee accurate unique candidate counts
+        # If duplicates exist, retain the highest robustness score candidate
+        unique_primers_map = {}
+        for p in all_primers:
+            seq = p.sequence.strip().upper()
+            if seq not in unique_primers_map or p.robustness_score > unique_primers_map[seq].robustness_score:
+                unique_primers_map[seq] = p
+
+        unique_primers = list(unique_primers_map.values())
+        scores = [p.robustness_score for p in unique_primers]
+        total = len(scores)
+
+        # Requirement 2 & 3: Count robust primers by application-defined threshold
+        robust_primers = [s for s in scores if s >= threshold]
+        robust_count = min(len(robust_primers), total)  # Guarantees robust_count <= total
+
+        medium = [s for s in scores if 70 <= s < threshold]
         low    = [s for s in scores if s < 70]
-        total  = len(scores)
-        buckets = [0] * 5
-        for s in scores:
-            idx = min(4, max(0, (s - 50) // 10))
-            buckets[idx] += 1
+
+        # 10 score intervals across the full 0-100% scale
+        bin_definitions = [
+            {'range': '0-49',   'min': 0,  'max': 49,  'label': '<50'},
+            {'range': '50-59',  'min': 50, 'max': 59,  'label': '50-59'},
+            {'range': '60-69',  'min': 60, 'max': 69,  'label': '60-69'},
+            {'range': '70-79',  'min': 70, 'max': 79,  'label': '70-79'},
+            {'range': '80-89',  'min': 80, 'max': 89,  'label': '80-89'},
+            {'range': '90-100', 'min': 90, 'max': 100, 'label': '90-100'},
+        ]
+
+        histogram = []
+        for b in bin_definitions:
+            b_count = sum(1 for s in scores if b['min'] <= s <= b['max'])
+            b_pct = round((b_count / total * 100), 1) if total > 0 else 0.0
+            histogram.append({
+                'range': b['range'],
+                'label': b['label'],
+                'min': b['min'],
+                'max': b['max'],
+                'count': b_count,
+                'percent': b_pct,
+                'is_robust': b['min'] >= threshold,
+            })
+
+        avg_score = round(sum(scores) / total, 1) if total > 0 else 0.0
+
         return jsonify({
             'total': total,
-            'robust_count': len(high),
-            'avg_score': round(sum(scores) / total, 1),
+            'robust_count': robust_count,
+            'avg_score': avg_score,
             'high_risk_count': len(low),
+            'threshold': threshold,
+            'is_application_defined_criterion': True,
+            'criteria_description': f'Application-defined threshold: score >= {threshold}/100 based on continuous empirical PCR penalty model (deviations from 50% GC, 60°C Tm, 3\' GC clamp quality, homopolymers, and secondary structure).',
             'distribution': {
-                'high':   {'count': len(high),   'percent': round(len(high)   / total * 100, 1)},
-                'medium': {'count': len(medium), 'percent': round(len(medium) / total * 100, 1)},
-                'low':    {'count': len(low),    'percent': round(len(low)    / total * 100, 1)},
+                'high':   {'count': robust_count, 'percent': round(robust_count / total * 100, 1)},
+                'medium': {'count': len(medium),   'percent': round(len(medium)   / total * 100, 1)},
+                'low':    {'count': len(low),      'percent': round(len(low)      / total * 100, 1)},
             },
-            'histogram': [
-                {'range': '50-60',  'count': buckets[0]},
-                {'range': '60-70',  'count': buckets[1]},
-                {'range': '70-80',  'count': buckets[2]},
-                {'range': '80-90',  'count': buckets[3]},
-                {'range': '90-100', 'count': buckets[4]},
-            ]
+            'histogram': histogram,
+            'all_scores': scores
         }), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 500
@@ -568,6 +857,343 @@ def save_dimer_result():
 
 
 # ─────────────────────────────────────────
+# DNA THERMODYNAMICS (Nearest-Neighbor Model, SantaLucia 1998)
+# ─────────────────────────────────────────
+
+# Unified nearest-neighbor enthalpy (dH, kcal/mol) and entropy (dS, cal/(mol*K)) for DNA/DNA duplexes
+NN_TABLE = {
+    'AA': {'dH': -7.9, 'dS': -22.2}, 'TT': {'dH': -7.9, 'dS': -22.2},
+    'AT': {'dH': -7.2, 'dS': -20.4},
+    'TA': {'dH': -7.2, 'dS': -21.3},
+    'CA': {'dH': -8.5, 'dS': -22.7}, 'TG': {'dH': -8.5, 'dS': -22.7},
+    'GT': {'dH': -8.4, 'dS': -22.4}, 'AC': {'dH': -8.4, 'dS': -22.4},
+    'CT': {'dH': -7.8, 'dS': -21.0}, 'AG': {'dH': -7.8, 'dS': -21.0},
+    'GA': {'dH': -8.2, 'dS': -22.2}, 'TC': {'dH': -8.2, 'dS': -22.2},
+    'CG': {'dH': -10.6, 'dS': -27.2},
+    'GC': {'dH': -9.8, 'dS': -24.4},
+    'GG': {'dH': -8.0, 'dS': -19.9}, 'CC': {'dH': -8.0, 'dS': -19.9},
+}
+
+# Helix initiation values (SantaLucia 1998)
+INIT_GC = {'dH': 0.1, 'dS': -2.8}
+INIT_AT = {'dH': 2.3, 'dS': 4.1}
+
+# Hairpin loop initiation entropy penalties (cal/(mol*K)) based on loop size (nt)
+LOOP_ENTROPY = {
+    3: 7.4, 4: 7.0, 5: 6.7, 6: 6.4, 7: 6.1, 8: 5.8, 9: 5.5, 10: 5.3, 11: 5.0, 12: 4.8
+}
+
+def _calc_duplex_dG(seq1, seq2_rev, temp_k=310.15, na_conc=0.05):
+    """
+    Computes duplex delta G between two paired strands using the SantaLucia (1998)
+    nearest-neighbor parameter set with sodium salt correction.
+    Default conditions: 37.0°C (310.15 K), 50 mM [Na+].
+    """
+    pairs = len(seq1)
+    if pairs < 2:
+        return 0.0
+
+    dH = 0.0
+    dS = 0.0
+
+    # Terminal initiation
+    for term in [seq1[0], seq1[-1]]:
+        if term in ('G', 'C'):
+            dH += INIT_GC['dH']
+            dS += INIT_GC['dS']
+        else:
+            dH += INIT_AT['dH']
+            dS += INIT_AT['dS']
+
+    # Nearest-neighbor stack contributions
+    for i in range(pairs - 1):
+        step = seq1[i:i+2]
+        if step in NN_TABLE:
+            dH += NN_TABLE[step]['dH']
+            dS += NN_TABLE[step]['dS']
+
+    # Salt correction on entropy (SantaLucia 1998): 0.368 * (N - 1) * ln([Na+])
+    salt_correction = 0.368 * (pairs - 1) * math.log(max(0.001, na_conc))
+    dS += salt_correction
+
+    # dG = dH - T * dS (dS is in cal/mol*K, convert to kcal/mol*K)
+    dG = dH - (temp_k * (dS / 1000.0))
+    return round(dG, 2)
+
+def _calc_hairpin_thermodynamics(seq, temp_c=37.0, na_conc_mm=50.0):
+    """
+    Predicts the most stable unimolecular hairpin secondary structure for a DNA oligonucleotide.
+    Finds inverted repeat stem base-pairings with loop sizes between 3 and 12 nt.
+    Returns delta G, melting temp Tm, stem length, loop sequence, and structure classification.
+    """
+    import math
+    temp_k = temp_c + 273.15
+    na_conc = na_conc_mm / 1000.0
+
+    seq = seq.strip().upper()
+    n = len(seq)
+    if n < 8:
+        return {
+            'delta_g': 0.0,
+            'is_stable': False,
+            'structure_type': 'unfolded',
+            'stem_bp': 0,
+            'loop_size': 0,
+            'explanation': 'Oligonucleotide too short for hairpin formation (minimum 8 nt required).'
+        }
+
+    best_dG = 0.0
+    best_stem = None
+    comp_map = {'A': 'T', 'T': 'A', 'G': 'C', 'C': 'G'}
+
+    # Scan for potential hairpins: stem length >= 2, loop length 3-12
+    for stem_len in range(2, min(8, n // 2)):
+        for i in range(0, n - 2 * stem_len - 3 + 1):
+            left_stem = seq[i:i + stem_len]
+            # Desired right stem is the reverse complement of left stem
+            rev_comp_left = ''.join(comp_map.get(b, 'N') for b in reversed(left_stem))
+
+            for j in range(i + stem_len + 3, min(n - stem_len + 1, i + stem_len + 13)):
+                right_stem = seq[j:j + stem_len]
+                loop_len = j - (i + stem_len)
+                if loop_len < 3 or loop_len > 12:
+                    continue
+
+                # Count stem Watson-Crick matches
+                matches = sum(1 for a, b in zip(right_stem, rev_comp_left) if a == b)
+                if matches >= stem_len - 1 and matches >= 2:
+                    # Calculate stem hybridization free energy
+                    stem_dG = _calc_duplex_dG(left_stem, right_stem, temp_k, na_conc)
+                    # Loop initiation penalty (positive dG, destabilizing)
+                    loop_dS = LOOP_ENTROPY.get(loop_len, 5.0)
+                    loop_dG = temp_k * (loop_dS / 1000.0)
+                    total_dG = stem_dG + loop_dG
+
+                    if total_dG < best_dG:
+                        best_dG = total_dG
+                        best_stem = {
+                            'left_stem': left_stem,
+                            'right_stem': right_stem,
+                            'stem_len': stem_len,
+                            'loop_len': loop_len,
+                            'loop_seq': seq[i + stem_len:j],
+                            'start': i,
+                            'end': j + stem_len
+                        }
+
+    best_dG = round(best_dG, 2)
+    is_stable = best_dG < -1.5  # Typical PCR threshold where hairpin significantly competes with annealing
+
+    return {
+        'delta_g': best_dG,
+        'is_stable': is_stable,
+        'structure_type': 'hairpin' if best_dG < 0 else 'linear/unfolded',
+        'stem_bp': best_stem['stem_len'] if best_stem else 0,
+        'loop_size': best_stem['loop_len'] if best_stem else 0,
+        'loop_seq': best_stem['loop_seq'] if best_stem else '',
+        'temperature_c': temp_c,
+        'salt_na_mm': na_conc_mm,
+        'method': 'SantaLucia (1998) Nearest-Neighbor Model',
+        'units': 'kcal/mol',
+        'explanation': (
+            f"ΔG = {best_dG} kcal/mol at {temp_c}°C, {na_conc_mm} mM [Na+]. "
+            + ("Negative ΔG indicates a thermodynamically favorable hairpin that may reduce PCR amplification efficiency."
+               if is_stable
+               else "ΔG is near zero or positive, indicating that this primer remains predominantly linear and free of inhibitory hairpins under PCR annealing conditions.")
+        )
+    }
+
+def _calc_dimer_thermodynamics(seq, temp_c=37.0, na_conc_mm=50.0):
+    """
+    Computes intermolecular homodimer (self-dimer) binding delta G.
+    Accurately evaluates contiguous Watson-Crick duplex pairing using the
+    SantaLucia (1998) Nearest-Neighbor parameter set with intermolecular initiation (+1.96 kcal/mol).
+    """
+    import math
+    temp_k = temp_c + 273.15
+    na_conc = na_conc_mm / 1000.0
+    comp_map = {'A': 'T', 'T': 'A', 'G': 'C', 'C': 'G'}
+    rev_comp = ''.join(comp_map.get(b, 'N') for b in reversed(seq))
+
+    n = len(seq)
+    best_dG = 0.0
+    best_overlap = 0
+
+    # Slide self-annealing alignments across both positive and negative shifts
+    for shift in range(-n + 3, n - 2):
+        s1_start = max(0, shift)
+        s1_end = min(n, n + shift)
+        s2_start = max(0, -shift)
+        s2_end = min(n, n - shift)
+
+        sub1 = seq[s1_start:s1_end]
+        sub2 = rev_comp[s2_start:s2_end]
+
+        # Scan for contiguous complementary runs
+        curr_start = None
+        for idx, (a, b) in enumerate(zip(sub1, sub2)):
+            if a == b:
+                if curr_start is None:
+                    curr_start = idx
+            else:
+                if curr_start is not None:
+                    run_len = idx - curr_start
+                    if run_len >= 2:
+                        stem = sub1[curr_start:idx]
+                        dG = _calc_duplex_dG(stem, '', temp_k, na_conc) + 1.96
+                        if dG < best_dG:
+                            best_dG = dG
+                            best_overlap = run_len
+                    curr_start = None
+
+        if curr_start is not None:
+            run_len = len(sub1) - curr_start
+            if run_len >= 2:
+                stem = sub1[curr_start:]
+                dG = _calc_duplex_dG(stem, '', temp_k, na_conc) + 1.96
+                if dG < best_dG:
+                    best_dG = dG
+                    best_overlap = run_len
+
+    best_dG = round(best_dG, 2)
+    is_stable = best_dG < -3.0
+
+    return {
+        'delta_g': best_dG,
+        'overlap_bp': best_overlap,
+        'is_stable': is_stable,
+        'structure_type': 'homodimer duplex' if is_stable else 'linear/unfolded monomer',
+        'method': 'SantaLucia (1998) Nearest-Neighbor Model',
+        'units': 'kcal/mol',
+        'temperature_c': temp_c,
+        'salt_na_mm': na_conc_mm
+    }
+
+def _calc_heterodimer_thermodynamics(s1, s2, temp_c=37.0, na_conc_mm=50.0):
+    """
+    Computes intermolecular cross-dimer (heterodimer) binding delta G between two distinct primers.
+    Evaluates potential primer-dimer artifacts formed between forward and reverse primers in PCR.
+    """
+    import math
+    temp_k = temp_c + 273.15
+    na_conc = na_conc_mm / 1000.0
+    comp_map = {'A': 'T', 'T': 'A', 'G': 'C', 'C': 'G'}
+    r2 = ''.join(comp_map.get(b, 'N') for b in reversed(s2))
+    n1, n2 = len(s1), len(s2)
+    best_dG = 0.0
+    best_overlap = 0
+
+    for shift in range(-n2 + 3, n1 - 2):
+        s1_start = max(0, shift)
+        s1_end = min(n1, n2 + shift)
+        s2_start = max(0, -shift)
+        s2_end = min(n2, n1 - shift)
+
+        sub1 = s1[s1_start:s1_end]
+        sub2 = r2[s2_start:s2_end]
+
+        curr_start = None
+        for idx, (a, b) in enumerate(zip(sub1, sub2)):
+            if a == b:
+                if curr_start is None:
+                    curr_start = idx
+            else:
+                if curr_start is not None:
+                    run_len = idx - curr_start
+                    if run_len >= 2:
+                        stem = sub1[curr_start:idx]
+                        dG = _calc_duplex_dG(stem, '', temp_k, na_conc) + 1.96
+                        if dG < best_dG:
+                            best_dG = dG
+                            best_overlap = run_len
+                    curr_start = None
+
+        if curr_start is not None:
+            run_len = len(sub1) - curr_start
+            if run_len >= 2:
+                stem = sub1[curr_start:]
+                dG = _calc_duplex_dG(stem, '', temp_k, na_conc) + 1.96
+                if dG < best_dG:
+                    best_dG = dG
+                    best_overlap = run_len
+
+    best_dG = round(best_dG, 2)
+    is_stable = best_dG < -3.5
+
+    return {
+        'delta_g': best_dG,
+        'overlap_bp': best_overlap,
+        'is_stable': is_stable,
+        'structure_type': 'cross-dimer duplex' if is_stable else 'linear monomers (no cross-dimer)',
+        'method': 'SantaLucia (1998) Nearest-Neighbor Model',
+        'units': 'kcal/mol',
+        'temperature_c': temp_c,
+        'salt_na_mm': na_conc_mm
+    }
+
+@app.route('/thermodynamics/structure', methods=['POST'])
+def get_structure_thermodynamics():
+    """
+    Evaluates thermodynamic free energy (ΔG in kcal/mol) for a DNA sequence.
+    Provides rigorous nearest-neighbor thermodynamic predictions for:
+    1. Unimolecular Hairpin (Stem-Loop)
+    2. Intermolecular Primer Self-Dimer
+    3. Intermolecular Cross-Dimer (if sequence2 is provided)
+    """
+    try:
+        import math
+        data = request.get_json(silent=True) or {}
+        sequence = data.get('sequence', '').strip().upper()
+        if not sequence:
+            return jsonify({
+                'error': 'Sequence is required',
+                'status': 'unavailable',
+                'explanation': 'Input sequence was empty or invalid.'
+            }), 400
+
+        # Validate DNA alphabet
+        valid_bases = set('ATGC')
+        if not set(sequence).issubset(valid_bases):
+            return jsonify({
+                'error': 'Invalid DNA sequence. Allowed bases are A, T, G, C.',
+                'status': 'unavailable',
+                'explanation': 'Sequence contains non-canonical nucleotide characters.'
+            }), 400
+
+        temp_c = float(data.get('temperature_c', 37.0))
+        na_conc_mm = float(data.get('na_conc_mm', 50.0))
+
+        hairpin_res = _calc_hairpin_thermodynamics(sequence, temp_c, na_conc_mm)
+        dimer_res = _calc_dimer_thermodynamics(sequence, temp_c, na_conc_mm)
+
+        sequence2 = data.get('sequence2', '').strip().upper()
+        if sequence2 and set(sequence2).issubset(valid_bases):
+            cross_dimer_res = _calc_heterodimer_thermodynamics(sequence, sequence2, temp_c, na_conc_mm)
+        else:
+            cross_dimer_res = None
+
+        return jsonify({
+            'sequence': sequence,
+            'length': len(sequence),
+            'hairpin': hairpin_res,
+            'dimer': dimer_res,
+            'cross_dimer': cross_dimer_res,
+            'assumptions': {
+                'temperature_c': temp_c,
+                'na_concentration_mm': na_conc_mm,
+                'thermodynamic_parameters': 'SantaLucia (1998) PNAS Nearest-Neighbor DNA parameters',
+                'interpretation': 'More negative ΔG indicates greater thermodynamic stability. Values close to 0 or positive indicate unstable/unformed secondary structure.'
+            }
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'error': str(e),
+            'status': 'unavailable',
+            'explanation': f'Thermodynamic calculation could not be completed: {str(e)}'
+        }), 500
+
+
+# ─────────────────────────────────────────
 # DASHBOARD
 # ─────────────────────────────────────────
 
@@ -636,26 +1262,56 @@ def _three_comp(seq):
     return round(score * 0.4, 1)
 
 def _robustness(seq, gc, tm, sc, tc, job):
-    score = 100
-    if not (job.gc_min <= gc <= job.gc_max):   score -= 20
-    if not (job.tm_min <= tm <= job.tm_max):   score -= 15
-    if sc > job.max_self_comp:                 score -= 15
-    if tc > job.max_three_comp:                score -= 10
-    for base in 'ATGC':
-        if base * 4 in seq:                    score -= 8
-    return max(30, score)
+    score = 100.0
+    # 1. Continuous penalty for GC% deviation from optimal 50.0%
+    score -= abs(gc - 50.0) * 0.5
+
+    # 2. Continuous penalty for Tm deviation from optimal 60.0°C
+    score -= abs(tm - 60.0) * 1.0
+
+    # 3. 3' terminal GC clamp quality (last 5 bases: 1-3 G/C bases is optimal for specific initiation)
+    end5 = seq[-5:]
+    gc_clamp = end5.count('G') + end5.count('C')
+    if gc_clamp == 0:
+        score -= 4.0  # Loose 3' annealing, risk of non-specific breathing
+    elif gc_clamp >= 4:
+        score -= 3.0  # Overly stable 3' clamp, risk of mispriming
+
+    # 4. Homopolymer penalties
+    for b in 'ATGC':
+        if b * 5 in seq:
+            score -= 10.0
+        elif b * 4 in seq:
+            score -= 6.0
+        elif b * 3 in seq:
+            score -= 2.0
+
+    # 5. Secondary structure penalties (hairpin & 3' self-annealing)
+    score -= sc * 1.0
+    score -= tc * 1.5
+
+    # Out-of-bounds parameter violation penalties
+    if not (job.gc_min <= gc <= job.gc_max):
+        score -= 15.0
+    if not (job.tm_min <= tm <= job.tm_max):
+        score -= 15.0
+
+    return max(30, min(100, int(round(score))))
 
 def _generate_primers(job):
     seq     = job.sequence
     primers = []
     seen    = set()
+    comp_map = {'A': 'T', 'T': 'A', 'G': 'C', 'C': 'G'}
+
     for length in range(job.primer_len_min, job.primer_len_max + 1):
         step = max(1, length // 3)
+        # 1. Forward primers: 5' to 3' identical to sense template strand
         for i in range(0, len(seq) - length + 1, step):
             sub = seq[i:i + length]
-            if sub in seen:
+            if ('fwd', sub) in seen:
                 continue
-            seen.add(sub)
+            seen.add(('fwd', sub))
             gc = _gc(sub)
             tm = _tm(sub)
             if not (job.gc_min <= gc <= job.gc_max): continue
@@ -671,11 +1327,39 @@ def _generate_primers(job):
                 robustness_score=rb,
                 position=i, strand='forward'
             ))
-            if len(primers) >= 120:
-                return sorted(primers, key=lambda p: p.robustness_score, reverse=True)
+
+        # 2. Reverse primers: 5' to 3' reverse-complement of sense strand binding locus
+        for j in range(0, len(seq) - length + 1, step):
+            binding_locus = seq[j:j + length]
+            rev_seq = ''.join(comp_map.get(b, 'N') for b in reversed(binding_locus))
+            if ('rev', rev_seq) in seen:
+                continue
+            seen.add(('rev', rev_seq))
+            gc = _gc(rev_seq)
+            tm = _tm(rev_seq)
+            if not (job.gc_min <= gc <= job.gc_max): continue
+            if not (job.tm_min <= tm <= job.tm_max): continue
+            sc = _self_comp(rev_seq)
+            tc = _three_comp(rev_seq)
+            rb = _robustness(rev_seq, gc, tm, sc, tc, job)
+            primers.append(Primer(
+                job_id=job.id, user_id=job.user_id,
+                sequence=rev_seq, length=length,
+                gc_percent=gc, tm=tm,
+                self_comp=sc, three_comp=tc,
+                robustness_score=rb,
+                position=j, strand='reverse'
+            ))
+
     return sorted(primers, key=lambda p: p.robustness_score, reverse=True)
 
 
 if __name__ == '__main__':
+    with app.app_context():
+        try:
+            db.create_all()
+        except Exception as e:
+            print(f"Database initialization notice: {e}")
     port = int(os.environ.get('PORT', 5000))
     app.run(debug=False, host='0.0.0.0', port=port)
+
