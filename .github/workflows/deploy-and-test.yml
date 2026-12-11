@@ -129,7 +129,16 @@ jobs:
           PASS_THRESHOLD_PCT: '95'
           CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
           CHROMEDRIVER_PATH: ${{ steps.setup-chrome.outputs.chromedriver-path }}
-        run: npm test
+        run: |
+          set +e
+          npm test > /tmp/sel.out 2>&1
+          RC=$?
+          cat /tmp/sel.out
+          if [ $RC -ne 0 ]; then
+            ERR_MSG=$(tail -n 15 /tmp/sel.out | tr '\n' ' ' | cut -c1-800)
+            echo "::error::Selenium exited $RC: ${ERR_MSG}"
+            exit $RC
+          fi
 
       - name: Print Selenium Log on Failure
         if: failure()
