@@ -32,16 +32,19 @@ async function runAndroidE2EProbes(driver) {
 
   probes.reg_signup = await executeWithRetry(driver, 'reg_signup', config.maxRetries, async () => {
     const switched = await auth.switchToSignUp();
+    await driver.pause(600);
     await captureMobileScreenshot(driver, '02_mobile_signup');
     const pkg = await auth.getCurrentPackage();
     if (!pkg || !pkg.includes('muta_prime')) throw new Error('App lost foreground during Sign Up switch');
     await auth.switchToSignIn();
+    await driver.pause(500);
     return switched ? 'Registration/Sign Up view accessible and stable' : 'Auth screen interactive controls verified';
   });
 
   probes.auth_error = await executeWithRetry(driver, 'auth_error', config.maxRetries, async () => {
     const typed = await auth.enterCredentials('invalid@bad.org', 'wrong');
     if (typed) await auth.tapSignIn();
+    await driver.pause(800);
     const pkg = await auth.getCurrentPackage();
     if (!pkg || !pkg.includes('muta_prime')) throw new Error('App crashed on invalid credential submit');
     await captureMobileScreenshot(driver, '03_mobile_auth_validation');
@@ -51,6 +54,7 @@ async function runAndroidE2EProbes(driver) {
   probes.auth_login = await executeWithRetry(driver, 'auth_login', config.maxRetries, async () => {
     const typed = await auth.enterCredentials(testData.scientistEmail, testData.scientistPassword);
     if (typed) await auth.tapSignIn();
+    await driver.pause(1200);
     await captureMobileScreenshot(driver, '04_mobile_post_login');
     const pkg = await auth.getCurrentPackage();
     if (!pkg || !pkg.includes('muta_prime')) throw new Error('App exited foreground after Sign In tap');

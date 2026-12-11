@@ -47,9 +47,10 @@ class MobileAuthPage extends BaseMobilePage {
   }
 
   async tapSignIn() {
-    if (await this.isTextDisplayed('Sign In', 3000)) {
+    await this.hideKeyboardSafe();
+    if (await this.isTextDisplayed('Sign In', 4000)) {
       await this.tapText('Sign In');
-    } else if (await this.isTextDisplayed('Login', 3000)) {
+    } else if (await this.isTextDisplayed('Welcome back', 1000) === false && await this.isTextDisplayed('Login', 2000)) {
       await this.tapText('Login');
     }
   }

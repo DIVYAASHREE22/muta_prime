@@ -22,6 +22,15 @@ class BaseMobilePage {
     return el;
   }
 
+  async hideKeyboardSafe() {
+    try {
+      await this.driver.hideKeyboard();
+      await this.driver.pause(300);
+    } catch {
+      // Keyboard already hidden
+    }
+  }
+
   async tapText(text) {
     const el = await this.findByText(text);
     await this.waitVisible(el);
@@ -37,13 +46,23 @@ class BaseMobilePage {
   }
 
   async isTextDisplayed(text, timeout = 5000) {
-    try {
-      const el = await this.findByText(text);
-      await el.waitForDisplayed({ timeout });
-      return true;
-    } catch {
-      return false;
+    const deadline = Date.now() + timeout;
+    const xpath = `//*[contains(@text,"${text}") or contains(@content-desc,"${text}")]`;
+    while (Date.now() <= deadline) {
+      try {
+        const els = await this.driver.$$(xpath);
+        for (const el of els) {
+          if (await el.isDisplayed().catch(() => false)) {
+            return true;
+          }
+        }
+      } catch {
+        // Retry until deadline cleanly
+      }
+      if (Date.now() >= deadline) break;
+      await this.driver.pause(350);
     }
+    return false;
   }
 
   async getCurrentPackage() {

@@ -20,6 +20,9 @@ async function main() {
     try {
       driver = await createAndroidDriver();
       probes = await runAndroidE2EProbes(driver);
+      for (const [k, v] of Object.entries(probes)) {
+        logger.info(`Probe [${k}] => ${v.ok ? 'PASS' : 'FAIL'} (${v.ms}ms): ${v.detail}`);
+      }
     } finally {
       if (driver) {
         await driver.deleteSession().catch(() => {});

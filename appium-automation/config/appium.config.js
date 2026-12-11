@@ -20,7 +20,6 @@ module.exports = {
     'appium:appPackage': process.env.APP_PACKAGE || 'com.example.muta_prime',
     'appium:appActivity': process.env.APP_ACTIVITY || '.MainActivity',
     'appium:autoGrantPermissions': true,
-    'appium:enableMultiWindows': true,
     'appium:newCommandTimeout': 120,
     'appium:noReset': false,
   },
