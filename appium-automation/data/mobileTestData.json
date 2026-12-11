@@ -1,0 +1,8 @@
+{
+  "scientistEmail": "test_scientist@lab.org",
+  "scientistPassword": "password123",
+  "gapdhFasta": ">NM_002046.7 Homo sapiens GAPDH\nGTTCGACAGTCAGCCGCATCTTCTTTTGCGTCGCCAGCCGAGCCACATCGCTCAGACACCATGGGGAAGGTGAAGGTCGGAGTCAACGGATTTGGTCGTATTGGGCGCCTGGTCACCAGGGCT",
+  "shortDna": "ATGCGTACGT",
+  "invalidDna": "ATGCNXYZ123"
+}
+

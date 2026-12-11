@@ -1,0 +1,15 @@
+{
+  "gapdhSequence": "GTTCGACAGTCAGCCGCATCTTCTTTTGCGTCGCCAGCCGAGCCACATCGCTCAGACACCATGGGGAAGGTGAAGGTCGGAGTCAACGGATTTGGTCGTATTGGGCGCCTGGTCACCAGGGCT",
+  "rrna16sSequence": "AGAGTTTGATCCTGGCTCAGATTGAACGCTGGCGGCAGGCCTAACACATGCAAGTCGAACGGTAACAGGAAGAAGCTTGCTTCTTTGCTGACGAGTGGCGGACGGGTGAGTAATGTCTGGGA",
+  "shortSequence": "ATGCGTACGT",
+  "invalidSequence": "ATGCNXXYZ123",
+  "validEmail": "researcher@genomics.org",
+  "invalidEmails": ["plainaddress", "missing@domain", "@no-user.com", "user@.com"],
+  "roles": ["Bioinformatician", "Research Scientist", "Molecular Biologist", "Geneticist"],
+  "viewports": [
+    { "name": "Mobile", "width": 390, "height": 844 },
+    { "name": "Tablet", "width": 768, "height": 1024 },
+    { "name": "Desktop", "width": 1440, "height": 900 }
+  ]
+}
+
