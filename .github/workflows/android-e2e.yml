@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   android-appium-e2e:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
@@ -34,9 +34,15 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Stage 4 - Build C Backend & Install Appium Dependencies
+      - name: Stage 4 - Enable KVM & Install Appium Dependencies
         run: |
-          cd c-backend && make && cd ..
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+          else
+            echo "::warning::/dev/kvm device not present; android-emulator-runner will auto-select software accel"
+          fi
           npm install -g appium
           appium driver install uiautomator2
           cd appium-automation
@@ -54,25 +60,20 @@ jobs:
             echo "APK_PATH=${{ github.workspace }}/muta-primer-mobile/android/app/build/outputs/apk/debug/app-debug.apk" >> $GITHUB_ENV
           fi
 
-      - name: Stage 6-13 - Boot Android Emulator (HVF), Install APK, Start Appium & Run 510 E2E Tests
+      - name: Stage 6-13 - Boot Android Emulator, Install APK, Start Appium & Run 510 E2E Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
-          arch: arm64-v8a
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          api-level: 29
+          target: default
+          arch: x86_64
+          emulator-boot-timeout: 600
+          disable-linux-hw-accel: auto
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
             mkdir -p "appium-automation/Test Results/Logs"
-            cd c-backend
-            MUTA_QUIET=1 ./muta_backend 5000 > /tmp/muta_backend_mobile.log 2>&1 < /dev/null &
-            BACKEND_PID=$!
-            trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
-            cd ..
-
             adb wait-for-device
-            adb reverse tcp:5000 tcp:5000 || true
-            adb install -r "${APK_PATH}"
+            adb install -r -g "${APK_PATH}"
 
             nohup appium --port 4723 --log "appium-automation/Test Results/Logs/appium-server.log" > /dev/null 2>&1 < /dev/null &
             for i in $(seq 1 30); do
@@ -84,7 +85,7 @@ jobs:
             done
 
             cd appium-automation
-            ANDROID_PLATFORM_VERSION=13 npm test
+            APP_PACKAGE=com.example.muta_prime APP_ACTIVITY=.MainActivity ANDROID_PLATFORM_VERSION=10 npm test
 
       - name: Stage 18 - Upload All Mobile Test Artifacts (30 Days)
         if: always()

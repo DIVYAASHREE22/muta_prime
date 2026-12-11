@@ -6,7 +6,11 @@ class BaseMobilePage {
   }
 
   async findByText(text) {
-    return this.driver.$(`android=new UiSelector().textContains("${text}")`);
+    return this.driver.$(`//*[contains(@text,"${text}") or contains(@content-desc,"${text}")]`);
+  }
+
+  async findEditTexts() {
+    return this.driver.$$('//android.widget.EditText');
   }
 
   async findEditText(index = 0) {
@@ -27,7 +31,8 @@ class BaseMobilePage {
   async typeInEditText(index, value) {
     const el = await this.findEditText(index);
     await this.waitVisible(el);
-    await el.clearValue();
+    await el.click();
+    try { await el.clearValue(); } catch {}
     await el.setValue(value);
   }
 
@@ -41,6 +46,10 @@ class BaseMobilePage {
     }
   }
 
+  async getCurrentPackage() {
+    return this.driver.getCurrentPackage();
+  }
+
   async getWindowSize() {
     return this.driver.getWindowRect();
   }
@@ -51,4 +60,3 @@ class BaseMobilePage {
 }
 
 module.exports = BaseMobilePage;
-
