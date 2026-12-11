@@ -136,6 +136,8 @@ jobs:
         run: |
           if [ -f "selenium-web-automation/Test Results/Logs/selenium-execution.log" ]; then
             cat "selenium-web-automation/Test Results/Logs/selenium-execution.log"
+            SUMMARY_ERR=$(tail -n 5 "selenium-web-automation/Test Results/Logs/selenium-execution.log" | tr '\n' ' ')
+            echo "::error::Selenium log tail: ${SUMMARY_ERR}"
           fi
 
       - name: Stage 11 - Upload All Artifacts (30 Days)

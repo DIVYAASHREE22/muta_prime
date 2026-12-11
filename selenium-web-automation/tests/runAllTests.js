@@ -391,14 +391,18 @@ async function main() {
       .filter(([, v]) => !v.ok)
       .map(([k, v]) => `${k}: ${v.detail}`)
       .join(' | ');
-    console.log(`::error::Pass rate ${passRate}% < ${config.passThresholdPct}%. Failed probes: ${failedProbes}`);
-    process.exit(1);
+    const msg = `Pass rate ${passRate}% < ${config.passThresholdPct}%. Failed probes: ${failedProbes}`;
+    logger.error(msg);
+    console.log(`::error::${msg}`);
+    process.exitCode = 1;
+    return;
   }
 }
 
 main().catch((err) => {
-  logger.error(`Fatal Selenium runner error: ${err.stack || err.message}`);
-  console.log(`::error::Fatal Selenium runner error: ${err.message}`);
+  const msg = `Fatal Selenium runner error: ${err.message}`;
+  logger.error(`${msg}\n${err.stack || ''}`);
+  console.log(`::error::${msg}`);
   console.error(err);
-  process.exit(1);
+  process.exitCode = 1;
 });

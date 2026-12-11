@@ -2,6 +2,7 @@ const fs = require('fs');
 const { Builder, logging } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 const config = require('../config/env.config');
+const logger = require('../utils/logger');
 
 /**
  * Creates a configured Headless Chrome WebDriver instance with browser console logging.
@@ -18,12 +19,13 @@ async function createChromeDriver(viewport = { width: 1440, height: 900 }) {
     '--disable-dev-shm-usage',
     '--disable-gpu',
     '--disable-extensions',
-    '--remote-debugging-port=0',
+    '--disable-features=VizDisplayCompositor',
     `--window-size=${viewport.width},${viewport.height}`,
     '--ignore-certificate-errors'
   );
 
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
+    logger.info(`Using CHROME_PATH=${process.env.CHROME_PATH}`);
     options.setChromeBinaryPath(process.env.CHROME_PATH);
   }
 
@@ -36,6 +38,7 @@ async function createChromeDriver(viewport = { width: 1440, height: 900 }) {
     .setChromeOptions(options);
 
   if (process.env.CHROMEDRIVER_PATH && fs.existsSync(process.env.CHROMEDRIVER_PATH)) {
+    logger.info(`Using CHROMEDRIVER_PATH=${process.env.CHROMEDRIVER_PATH}`);
     builder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_PATH));
   }
 
