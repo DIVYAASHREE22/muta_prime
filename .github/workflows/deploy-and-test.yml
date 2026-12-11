@@ -80,35 +80,38 @@ jobs:
       - name: Setup Chrome for Headless Selenium
         uses: browser-actions/setup-chrome@v1
 
-      - name: Stage 6-7 - Verify Live Deployment Availability
+      - name: Stage 6-7 - Verify Live GitHub Pages Deployment Availability
         id: verify-live
         env:
           VAR_URL: ${{ vars.BASE_URL }}
           PAGES_URL: ${{ needs.build-and-deploy.outputs.pages_url }}
         run: |
           TARGET_URL="${VAR_URL:-$PAGES_URL}"
-          echo "Checking GitHub Pages URL: $TARGET_URL"
+          echo "Verifying live deployment at: $TARGET_URL"
           LIVE_OK=false
-          for i in $(seq 1 6); do
-            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$TARGET_URL" || echo "000")
-            if [ "$STATUS" = "200" ] && grep -qi "html" /tmp/live.html; then
-              echo "GitHub Pages verified HTTP 200!"
+          STATUS="000"
+          for i in $(seq 1 18); do
+            STATUS=$(curl -sL -o /tmp/live.html -w "%{http_code}" "$TARGET_URL" || echo "000")
+            if [ "$STATUS" = "200" ] && grep -qi "<html" /tmp/live.html; then
+              echo "Deployment verified HTTP 200!"
               LIVE_OK=true
               break
             fi
+            echo "Attempt $i/18: HTTP $STATUS (waiting 10s for GitHub Pages propagation...)"
             sleep 10
           done
 
           if [ "$LIVE_OK" != "true" ]; then
-            echo "::warning::GitHub Pages returned HTTP $STATUS (ensure Settings -> Pages -> Source is set to 'Deploy from a branch: gh-pages'). Verifying live Vercel production URL instead."
-            TARGET_URL="https://muta-primer-mobile.vercel.app/"
-            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$TARGET_URL")
-            if [ "$STATUS" != "200" ]; then
-              echo "Live deployment verification failed with HTTP $STATUS"
-              exit 1
-            fi
+            echo "::error::Deployment verification failed at $TARGET_URL with HTTP $STATUS."
+            {
+              echo "## Deployment Verification Failed"
+              echo "- **Target URL**: $TARGET_URL"
+              echo "- **HTTP Status**: $STATUS"
+              echo "- **Action Required (One-Time Setup)**: Open **Settings -> Pages -> Build and deployment**, set **Source** to **Deploy from a branch**, select **gh-pages** and **/ (root)**, then click **Save** and re-run this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
-          echo "base_url=${TARGET_URL}" >> $GITHUB_OUTPUT
+          echo "base_url=${TARGET_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Install Selenium Framework Dependencies
         working-directory: selenium-web-automation
