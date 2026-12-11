@@ -70,22 +70,7 @@ jobs:
           disable-linux-hw-accel: auto
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            mkdir -p "appium-automation/Test Results/Logs"
-            adb wait-for-device
-            adb install -r -g "${APK_PATH}"
-
-            nohup appium --port 4723 --log "appium-automation/Test Results/Logs/appium-server.log" > /dev/null 2>&1 < /dev/null &
-            for i in $(seq 1 30); do
-              if curl -sf http://127.0.0.1:4723/status > /dev/null; then
-                echo "Appium Server Healthy"
-                break
-              fi
-              sleep 2
-            done
-
-            cd appium-automation
-            APP_PACKAGE=com.example.muta_prime APP_ACTIVITY=.MainActivity ANDROID_PLATFORM_VERSION=10 npm test
+          script: bash appium-automation/runners/ci_run.sh
 
       - name: Stage 18 - Upload All Mobile Test Artifacts (30 Days)
         if: always()
