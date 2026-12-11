@@ -13,21 +13,32 @@ async function createChromeDriver(viewport = { width: 1440, height: 900 }) {
   }
   options.addArguments(
     '--no-sandbox',
+    '--disable-setuid-sandbox',
     '--disable-dev-shm-usage',
     '--disable-gpu',
     '--disable-extensions',
+    '--remote-debugging-port=0',
     `--window-size=${viewport.width},${viewport.height}`,
     '--ignore-certificate-errors'
   );
+
+  if (process.env.CHROME_PATH) {
+    options.setChromeBinaryPath(process.env.CHROME_PATH);
+  }
 
   const prefs = new logging.Preferences();
   prefs.setLevel(logging.Type.BROWSER, logging.Level.ALL);
   options.setLoggingPrefs(prefs);
 
-  const driver = await new Builder()
+  const builder = new Builder()
     .forBrowser('chrome')
-    .setChromeOptions(options)
-    .build();
+    .setChromeOptions(options);
+
+  if (process.env.CHROMEDRIVER_PATH) {
+    builder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_PATH));
+  }
+
+  const driver = await builder.build();
 
   await driver.manage().setTimeouts({
     implicit: 2000,

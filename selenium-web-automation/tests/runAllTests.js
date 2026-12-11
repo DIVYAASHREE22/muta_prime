@@ -394,6 +394,7 @@ async function main() {
 
 main().catch((err) => {
   logger.error(`Fatal Selenium runner error: ${err.stack || err.message}`);
+  console.error(`::error::Fatal Selenium runner error: ${err.message}`);
   console.error(err);
   process.exit(1);
 });

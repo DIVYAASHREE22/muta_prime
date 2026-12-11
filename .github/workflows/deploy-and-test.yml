@@ -78,7 +78,11 @@ jobs:
           node-version: '20'
 
       - name: Setup Chrome for Headless Selenium
+        id: setup-chrome
         uses: browser-actions/setup-chrome@v1
+        with:
+          install-dependencies: true
+          install-chromedriver: true
 
       - name: Stage 6-7 - Verify Live GitHub Pages Deployment Availability
         id: verify-live
@@ -123,6 +127,8 @@ jobs:
           BASE_URL: ${{ steps.verify-live.outputs.base_url }}
           HEADLESS: 'true'
           PASS_THRESHOLD_PCT: '95'
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          CHROMEDRIVER_PATH: ${{ steps.setup-chrome.outputs.chromedriver-path }}
         run: npm test
 
       - name: Stage 11 - Upload All Artifacts (30 Days)
