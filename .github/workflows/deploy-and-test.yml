@@ -38,12 +38,23 @@ jobs:
         working-directory: muta-primer-mobile
         run: npx expo export --platform web
 
-      - name: Stage 4 - Static Analysis Check
+      - name: Stage 4 - Configure GitHub Pages Base Path & Static Verification
         working-directory: muta-primer-mobile
-        run: test -f dist/index.html
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          test -f dist/index.html
+          touch dist/.nojekyll
+          if [ -n "$REPO_NAME" ]; then
+            sed -i "s|\"/_expo/|\"/${REPO_NAME}/_expo/|g; s|\"/favicon|\"/${REPO_NAME}/favicon|g; s|\"/assets/|\"/${REPO_NAME}/assets/|g" dist/index.html
+            find dist/_expo/static/js -name "*.js" -exec sed -i "s|\"/assets/|\"/${REPO_NAME}/assets/|g; s|\"/_expo/|\"/${REPO_NAME}/_expo/|g" {} +
+          fi
+          cp dist/index.html dist/404.html
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
@@ -121,4 +132,3 @@ jobs:
           if [ -f "selenium-web-automation/Test Results/Summary/summary.md" ]; then
             cat "selenium-web-automation/Test Results/Summary/summary.md" >> $GITHUB_STEP_SUMMARY
           fi
-

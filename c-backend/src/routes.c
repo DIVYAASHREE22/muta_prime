@@ -683,9 +683,9 @@ static void route_create_job(const HttpRequest *req, HttpResponse *res) {
 static void route_delete_job(int job_id, HttpResponse *res) {
     storage_lock();
     DataStore *ds = storage_get();
-    ssize_t found_idx = -1;
+    ptrdiff_t found_idx = -1;
     for (size_t i = 0; i < ds->job_count; ++i) {
-        if (ds->jobs[i].id == job_id) { found_idx = (ssize_t)i; break; }
+        if (ds->jobs[i].id == job_id) { found_idx = (ptrdiff_t)i; break; }
     }
     if (found_idx < 0) {
         storage_unlock();

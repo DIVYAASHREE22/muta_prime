@@ -16,6 +16,7 @@ typedef SOCKET sock_t;
 #include <netinet/in.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 typedef int sock_t;
 #define INVALID_SOCK (-1)

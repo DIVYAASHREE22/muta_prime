@@ -29,13 +29,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Stage 3 - Setup Android SDK & Node.js
+      - name: Stage 3 - Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Stage 4 - Install Appium & Mobile Automation Dependencies
+      - name: Stage 4 - Build C Backend & Install Appium Dependencies
         run: |
+          cd c-backend && make && cd ..
           npm install -g appium
           appium driver install uiautomator2
           cd appium-automation
@@ -53,18 +54,27 @@ jobs:
             echo "APK_PATH=${{ github.workspace }}/muta-primer-mobile/android/app/build/outputs/apk/debug/app-debug.apk" >> $GITHUB_ENV
           fi
 
-      - name: Stage 6-13 - Boot Android Emulator, Install APK, Start Appium & Run 510+ E2E Tests
+      - name: Stage 6-13 - Boot Android Emulator, Install APK, Start Appium & Run 510 E2E Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
-          target: google_apis
+          api-level: 29
+          target: default
           arch: x86_64
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
+            mkdir -p "appium-automation/Test Results/Logs"
+            cd c-backend
+            MUTA_QUIET=1 ./muta_backend 5000 > /tmp/muta_backend_mobile.log 2>&1 < /dev/null &
+            BACKEND_PID=$!
+            trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
+            cd ..
+
             adb wait-for-device
+            adb reverse tcp:5000 tcp:5000 || true
             adb install -r "${APK_PATH}"
-            nohup appium --port 4723 --log appium-automation/Test\ Results/Logs/appium-server.log > /dev/null 2>&1 &
+
+            nohup appium --port 4723 --log "appium-automation/Test Results/Logs/appium-server.log" > /dev/null 2>&1 < /dev/null &
             for i in $(seq 1 30); do
               if curl -sf http://127.0.0.1:4723/status > /dev/null; then
                 echo "Appium Server Healthy"
@@ -72,8 +82,9 @@ jobs:
               fi
               sleep 2
             done
+
             cd appium-automation
-            npm test
+            ANDROID_PLATFORM_VERSION=10 npm test
 
       - name: Stage 18 - Upload All Mobile Test Artifacts (30 Days)
         if: always()
@@ -89,23 +100,25 @@ jobs:
             appium-automation/Test Results/Logs/
             appium-automation/Test Results/Summary/
 
-      - name: Stage 19-20 - Publish Latest & Historical Reports to GitHub Pages
+      - name: Stage 19-20 - Prepare Latest & Historical Reports
         if: always() && github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git fetch origin gh-pages || true
-          mkdir -p pages-publish/reports/latest pages-publish/reports/history/build-${{ github.run_number }}
           if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
-            git worktree add pages-publish origin/gh-pages || true
+            git worktree add pages-publish origin/gh-pages || mkdir -p pages-publish
+          else
+            mkdir -p pages-publish
           fi
+          mkdir -p pages-publish/reports/latest "pages-publish/reports/history/build-${{ github.run_number }}"
           cp -r "appium-automation/Test Results/HTML/"* pages-publish/reports/latest/ || true
           cp -r "appium-automation/Test Results/Summary/"* pages-publish/reports/latest/ || true
           cp -r "appium-automation/Test Results/Screenshots" pages-publish/reports/latest/ || true
           cp -r "appium-automation/Test Results/Logs" pages-publish/reports/latest/ || true
-          cp -r pages-publish/reports/latest/* pages-publish/reports/history/build-${{ github.run_number }}/ || true
+          cp -r pages-publish/reports/latest/* "pages-publish/reports/history/build-${{ github.run_number }}/" || true
 
-      - name: Deploy Reports to GitHub Pages
+      - name: Deploy Reports to gh-pages Archive Branch
         if: always() && github.event_name != 'pull_request'
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -121,4 +134,3 @@ jobs:
           fi
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "Live Report URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/reports/latest/execution-report.html" >> $GITHUB_STEP_SUMMARY
-

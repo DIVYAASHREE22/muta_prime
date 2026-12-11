@@ -19,33 +19,44 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Detect Backend Stacks
         run: |
           echo "Detected C11 backend: c-backend/"
           echo "Detected Python/Flask backend: Github/muta_prime_app.py"
 
-      - name: Build & Unit Test C Backend
+      - name: Build C Backend & Run E2E / Auth / Thermodynamics Suites
         run: |
           cd c-backend
           make
-          MUTA_QUIET=1 ./muta_backend 5000 &
-          sleep 2
+          MUTA_QUIET=1 ./muta_backend 5000 > /tmp/muta_c_backend.log 2>&1 < /dev/null &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:5000/ > /dev/null; then
+              echo "C Backend healthy on port 5000"
+              break
+            fi
+            sleep 1
+          done
           curl -sf http://127.0.0.1:5000/
-
-      - name: Run Python Backend E2E & Auth Validation Suites
-        run: |
-          cd Github
+          echo ""
+          cd ../Github
           python3 test_auth_suite.py
           python3 test_thermodynamics_suite.py
 
       - name: Run Semgrep SAST
-        uses: returntocorp/semgrep-action@v1
         continue-on-error: true
-        with:
-          config: p/default
+        run: |
+          python3 -m pip install --quiet semgrep
+          semgrep scan --config auto --severity ERROR --quiet || true
 
       - name: Run Trivy Filesystem & Vulnerability Scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         continue-on-error: true
         with:
           scan-type: 'fs'
@@ -53,7 +64,7 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
       - name: Run Gitleaks Secret Scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v2.3.9
         continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -76,4 +87,3 @@ jobs:
         if: always()
         run: |
           cat "Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
-
