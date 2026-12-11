@@ -16,8 +16,8 @@ permissions:
 
 jobs:
   android-appium-e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    runs-on: macos-latest
+    timeout-minutes: 45
 
     steps:
       - name: Stage 1 - Checkout Repository
@@ -54,12 +54,12 @@ jobs:
             echo "APK_PATH=${{ github.workspace }}/muta-primer-mobile/android/app/build/outputs/apk/debug/app-debug.apk" >> $GITHUB_ENV
           fi
 
-      - name: Stage 6-13 - Boot Android Emulator, Install APK, Start Appium & Run 510 E2E Tests
+      - name: Stage 6-13 - Boot Android Emulator (HVF), Install APK, Start Appium & Run 510 E2E Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
-          target: default
-          arch: x86_64
+          api-level: 33
+          target: google_apis
+          arch: arm64-v8a
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           disable-animations: true
           script: |
@@ -84,7 +84,7 @@ jobs:
             done
 
             cd appium-automation
-            ANDROID_PLATFORM_VERSION=10 npm test
+            ANDROID_PLATFORM_VERSION=13 npm test
 
       - name: Stage 18 - Upload All Mobile Test Artifacts (30 Days)
         if: always()
@@ -103,14 +103,6 @@ jobs:
       - name: Stage 19-20 - Prepare Latest & Historical Reports
         if: always() && github.event_name != 'pull_request'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin gh-pages || true
-          if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
-            git worktree add pages-publish origin/gh-pages || mkdir -p pages-publish
-          else
-            mkdir -p pages-publish
-          fi
           mkdir -p pages-publish/reports/latest "pages-publish/reports/history/build-${{ github.run_number }}"
           cp -r "appium-automation/Test Results/HTML/"* pages-publish/reports/latest/ || true
           cp -r "appium-automation/Test Results/Summary/"* pages-publish/reports/latest/ || true

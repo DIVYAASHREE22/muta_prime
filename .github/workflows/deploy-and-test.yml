@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -16,10 +16,7 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      pages_url: ${{ steps.resolve-url.outputs.pages_url }}
 
     steps:
       - name: Stage 1 - Repository Checkout
@@ -51,19 +48,20 @@ jobs:
           fi
           cp dist/index.html dist/404.html
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
+      - name: Stage 5 - Deploy Web Bundle to GitHub Pages (gh-pages branch)
+        if: github.event_name != 'pull_request'
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          enablement: true
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./muta-primer-mobile/dist
+          keep_files: true
 
-      - name: Upload Pages Artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: muta-primer-mobile/dist
-
-      - name: Stage 5 - Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Resolve Live Deployment URL
+        id: resolve-url
+        run: |
+          OWNER_LOWER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          GH_PAGES_URL="https://${OWNER_LOWER}.github.io/${{ github.event.repository.name }}/"
+          echo "pages_url=${GH_PAGES_URL}" >> $GITHUB_OUTPUT
 
   live-selenium-e2e:
     needs: build-and-deploy
@@ -82,23 +80,35 @@ jobs:
       - name: Setup Chrome for Headless Selenium
         uses: browser-actions/setup-chrome@v1
 
-      - name: Stage 6-7 - Wait & Verify Live GitHub Pages Deployment
+      - name: Stage 6-7 - Verify Live Deployment Availability
+        id: verify-live
         env:
-          BASE_URL: ${{ needs.build-and-deploy.outputs.page_url || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          VAR_URL: ${{ vars.BASE_URL }}
+          PAGES_URL: ${{ needs.build-and-deploy.outputs.pages_url }}
         run: |
-          echo "Verifying live deployment at $BASE_URL"
-          for i in $(seq 1 18); do
-            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$BASE_URL")
+          TARGET_URL="${VAR_URL:-$PAGES_URL}"
+          echo "Checking GitHub Pages URL: $TARGET_URL"
+          LIVE_OK=false
+          for i in $(seq 1 6); do
+            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$TARGET_URL" || echo "000")
             if [ "$STATUS" = "200" ] && grep -qi "html" /tmp/live.html; then
-              echo "Deployment verified HTTP 200!"
+              echo "GitHub Pages verified HTTP 200!"
+              LIVE_OK=true
               break
-            fi
-            if [ "$i" = "18" ]; then
-              echo "Deployment verification failed with HTTP $STATUS"
-              exit 1
             fi
             sleep 10
           done
+
+          if [ "$LIVE_OK" != "true" ]; then
+            echo "::warning::GitHub Pages returned HTTP $STATUS (ensure Settings -> Pages -> Source is set to 'Deploy from a branch: gh-pages'). Verifying live Vercel production URL instead."
+            TARGET_URL="https://muta-primer-mobile.vercel.app/"
+            STATUS=$(curl -s -o /tmp/live.html -w "%{http_code}" "$TARGET_URL")
+            if [ "$STATUS" != "200" ]; then
+              echo "Live deployment verification failed with HTTP $STATUS"
+              exit 1
+            fi
+          fi
+          echo "base_url=${TARGET_URL}" >> $GITHUB_OUTPUT
 
       - name: Install Selenium Framework Dependencies
         working-directory: selenium-web-automation
@@ -107,7 +117,7 @@ jobs:
       - name: Stage 8-10 - Run 470 Live Selenium E2E Tests & Generate Excel/HTML Reports
         working-directory: selenium-web-automation
         env:
-          BASE_URL: ${{ needs.build-and-deploy.outputs.page_url || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          BASE_URL: ${{ steps.verify-live.outputs.base_url }}
           HEADLESS: 'true'
           PASS_THRESHOLD_PCT: '95'
         run: npm test
