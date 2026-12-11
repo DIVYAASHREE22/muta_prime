@@ -1,3 +1,4 @@
+const fs = require('fs');
 const { Builder, logging } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 const config = require('../config/env.config');
@@ -22,7 +23,7 @@ async function createChromeDriver(viewport = { width: 1440, height: 900 }) {
     '--ignore-certificate-errors'
   );
 
-  if (process.env.CHROME_PATH) {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
     options.setChromeBinaryPath(process.env.CHROME_PATH);
   }
 
@@ -34,7 +35,7 @@ async function createChromeDriver(viewport = { width: 1440, height: 900 }) {
     .forBrowser('chrome')
     .setChromeOptions(options);
 
-  if (process.env.CHROMEDRIVER_PATH) {
+  if (process.env.CHROMEDRIVER_PATH && fs.existsSync(process.env.CHROMEDRIVER_PATH)) {
     builder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_PATH));
   }
 

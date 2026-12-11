@@ -131,6 +131,13 @@ jobs:
           CHROMEDRIVER_PATH: ${{ steps.setup-chrome.outputs.chromedriver-path }}
         run: npm test
 
+      - name: Print Selenium Log on Failure
+        if: failure()
+        run: |
+          if [ -f "selenium-web-automation/Test Results/Logs/selenium-execution.log" ]; then
+            cat "selenium-web-automation/Test Results/Logs/selenium-execution.log"
+          fi
+
       - name: Stage 11 - Upload All Artifacts (30 Days)
         if: always()
         uses: actions/upload-artifact@v4
