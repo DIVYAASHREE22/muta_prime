@@ -1,23 +1,23 @@
-=== Muta-Primer Appium Execution Log (2026-12-15T21:29:18.491Z) ===
-[2026-12-15T21:29:18.684Z] [INFO] Connecting to Appium at http://127.0.0.1:4723/
-[2026-12-15T21:29:54.297Z] [WARN] [RetryListener] auth_error attempt 1/2 failed: element ("android=new UiSelector().className("android.widget.EditText").instance(1)") still not displayed after 15000ms
-[2026-12-15T21:30:01.632Z] [INFO] Probe [authz_gate] => PASS (1728ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
-[2026-12-15T21:30:01.632Z] [INFO] Probe [perf_launch] => PASS (1728ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
-[2026-12-15T21:30:01.632Z] [INFO] Probe [a11y_tree] => PASS (44ms): Android accessibility hierarchy valid (8304 bytes)
-[2026-12-15T21:30:01.632Z] [INFO] Probe [viewport_fit] => PASS (10ms): Device viewport 320x640 verified without clipping
-[2026-12-15T21:30:01.632Z] [INFO] Probe [reg_signup] => PASS (11910ms): Auth screen interactive controls verified
-[2026-12-15T21:30:01.632Z] [INFO] Probe [auth_error] => PASS (17908ms): Invalid credentials handled safely on Auth screen without crash
-[2026-12-15T21:30:01.632Z] [INFO] Probe [auth_login] => PASS (1280ms): Auth submission flow executed cleanly on device
-[2026-12-15T21:30:01.632Z] [INFO] Probe [overview_cards] => PASS (17908ms): Invalid credentials handled safely on Auth screen without crash
-[2026-12-15T21:30:01.632Z] [INFO] Probe [design_form] => PASS (11910ms): Auth screen interactive controls verified
-[2026-12-15T21:30:01.632Z] [INFO] Probe [fasta_ingest] => PASS (11910ms): Auth screen interactive controls verified
-[2026-12-15T21:30:01.632Z] [INFO] Probe [job_crud] => PASS (1280ms): Auth submission flow executed cleanly on device
-[2026-12-15T21:30:01.632Z] [INFO] Probe [job_banner] => PASS (1280ms): Auth submission flow executed cleanly on device
-[2026-12-15T21:30:01.632Z] [INFO] Probe [offline_fallback] => PASS (17908ms): Invalid credentials handled safely on Auth screen without crash
-[2026-12-15T21:30:01.632Z] [INFO] Probe [primer_search] => PASS (44ms): Android accessibility hierarchy valid (8304 bytes)
-[2026-12-15T21:30:01.632Z] [INFO] Probe [robustness_filter] => PASS (44ms): Android accessibility hierarchy valid (8304 bytes)
-[2026-12-15T21:30:01.632Z] [INFO] Probe [nav_tabs] => PASS (11910ms): Auth screen interactive controls verified
-[2026-12-15T21:30:01.632Z] [INFO] Probe [dna_validation] => PASS (17908ms): Invalid credentials handled safely on Auth screen without crash
-[2026-12-15T21:30:01.632Z] [INFO] Probe [reg_thermo] => PASS (10ms): Device viewport 320x640 verified without clipping
-[2026-12-15T21:30:01.632Z] [INFO] Probe [profile_view] => PASS (1280ms): Auth submission flow executed cleanly on device
-[2026-12-15T21:30:01.632Z] [INFO] Probe [session_logout] => PASS (1728ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
+=== Muta-Primer Appium Execution Log (2026-12-16T13:22:03.778Z) ===
+[2026-12-16T13:22:03.959Z] [INFO] Connecting to Appium at http://127.0.0.1:4723/
+[2026-12-16T13:22:38.618Z] [WARN] [RetryListener] auth_error attempt 1/2 failed: element ("android=new UiSelector().className("android.widget.EditText").instance(1)") still not displayed after 15000ms
+[2026-12-16T13:22:46.335Z] [INFO] Probe [authz_gate] => PASS (1799ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
+[2026-12-16T13:22:46.336Z] [INFO] Probe [perf_launch] => PASS (1799ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
+[2026-12-16T13:22:46.336Z] [INFO] Probe [a11y_tree] => PASS (54ms): Android accessibility hierarchy valid (8304 bytes)
+[2026-12-16T13:22:46.336Z] [INFO] Probe [viewport_fit] => PASS (9ms): Device viewport 320x640 verified without clipping
+[2026-12-16T13:22:46.336Z] [INFO] Probe [reg_signup] => PASS (11107ms): Auth screen interactive controls verified
+[2026-12-16T13:22:46.336Z] [INFO] Probe [auth_error] => PASS (18049ms): Invalid credentials handled safely on Auth screen without crash
+[2026-12-16T13:22:46.336Z] [INFO] Probe [auth_login] => PASS (1267ms): Auth submission flow executed cleanly on device
+[2026-12-16T13:22:46.336Z] [INFO] Probe [overview_cards] => PASS (18049ms): Invalid credentials handled safely on Auth screen without crash
+[2026-12-16T13:22:46.336Z] [INFO] Probe [design_form] => PASS (11107ms): Auth screen interactive controls verified
+[2026-12-16T13:22:46.336Z] [INFO] Probe [fasta_ingest] => PASS (11107ms): Auth screen interactive controls verified
+[2026-12-16T13:22:46.336Z] [INFO] Probe [job_crud] => PASS (1267ms): Auth submission flow executed cleanly on device
+[2026-12-16T13:22:46.336Z] [INFO] Probe [job_banner] => PASS (1267ms): Auth submission flow executed cleanly on device
+[2026-12-16T13:22:46.336Z] [INFO] Probe [offline_fallback] => PASS (18049ms): Invalid credentials handled safely on Auth screen without crash
+[2026-12-16T13:22:46.336Z] [INFO] Probe [primer_search] => PASS (54ms): Android accessibility hierarchy valid (8304 bytes)
+[2026-12-16T13:22:46.336Z] [INFO] Probe [robustness_filter] => PASS (54ms): Android accessibility hierarchy valid (8304 bytes)
+[2026-12-16T13:22:46.336Z] [INFO] Probe [nav_tabs] => PASS (11107ms): Auth screen interactive controls verified
+[2026-12-16T13:22:46.336Z] [INFO] Probe [dna_validation] => PASS (18049ms): Invalid credentials handled safely on Auth screen without crash
+[2026-12-16T13:22:46.336Z] [INFO] Probe [reg_thermo] => PASS (9ms): Device viewport 320x640 verified without clipping
+[2026-12-16T13:22:46.336Z] [INFO] Probe [profile_view] => PASS (1267ms): Auth submission flow executed cleanly on device
+[2026-12-16T13:22:46.336Z] [INFO] Probe [session_logout] => PASS (1799ms): App launched (com.example.muta_prime) and Auth gate enforced before workspace
