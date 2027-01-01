@@ -1,7 +1,7 @@
 # Android Appium E2E Execution Summary
 
-Build Number: 32
-Execution Date: 2026-12-31T09:11:31.867Z
+Build Number: 33
+Execution Date: 2027-01-01T09:48:50.713Z
 Git Commit: dc58c15ac21dc80b6bcb48facf9fea637f4f483c
 Branch: main
 
@@ -14,9 +14,9 @@ Android Version: 10
 
 - Total Test Cases: 510
 - Executed: 510
-- Passed: 510
-- Failed: 0
+- Passed: 170
+- Failed: 340
 - Skipped: 0
-- Pass Percentage: 100.00%
-- Fail Percentage: 0.00%
-- Execution Duration: 42.53s
+- Pass Percentage: 33.33%
+- Fail Percentage: 66.67%
+- Execution Duration: 932.42s
